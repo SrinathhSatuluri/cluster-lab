@@ -3,11 +3,19 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
 
-// The simulator loads on its own, so the landing page's 3D scenes never
+// Each simulator loads on its own, so the landing page's 3D scenes never
 // slow it down and it never slows them.
 const RaftLab = lazy(() => import('./lab/RaftLab.tsx'));
+const GossipLab = lazy(() => import('./lab/GossipLab.tsx'));
+const KvLab = lazy(() => import('./lab/KvLab.tsx'));
 
-/** Show the simulator at #/raft and the landing page everywhere else. */
+const LABS = [
+  { route: '#/raft', Lab: RaftLab },
+  { route: '#/gossip', Lab: GossipLab },
+  { route: '#/kv', Lab: KvLab },
+];
+
+/** Show a simulator at its #/ route and the landing page everywhere else. */
 function Root() {
   const [hash, setHash] = useState(() => location.hash);
 
@@ -20,10 +28,11 @@ function Root() {
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
-  if (hash.startsWith('#/raft')) {
+  const lab = LABS.find((l) => hash === l.route || hash.startsWith(`${l.route}?`));
+  if (lab) {
     return (
       <Suspense fallback={null}>
-        <RaftLab />
+        <lab.Lab key={lab.route} />
       </Suspense>
     );
   }
