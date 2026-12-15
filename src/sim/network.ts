@@ -3,7 +3,8 @@
 // Time advances in whole ticks. Each tick the network delivers the messages
 // due that tick, in the order they were sent, then lets every live node run
 // its timers. A message takes a random number of ticks to arrive and may be
-// dropped. A crashed node receives nothing and runs no timers; a partition
+// dropped. A crashed node receives nothing and runs no timers; a slow node
+// is up but every message to or from it takes extra ticks; a partition
 // splits the nodes into groups that cannot reach each other, and a message
 // already in flight is lost if a partition separates its ends before it
 // lands.
@@ -59,9 +60,13 @@ export class Network<M, N extends SimNode<M>> {
   config: NetworkConfig;
 
   now = 0;
+  /** Messages nodes have tried to send, including ones the network lost. */
+  sent = 0;
   private nextMessageId = 0;
   private inFlight: InFlight<M>[] = [];
   private up: boolean[];
+  /** Extra ticks added to every message to or from each node. */
+  private lag: number[];
   /** Partition group of each node; nodes talk only within a group. */
   private group: number[];
 
@@ -74,6 +79,7 @@ export class Network<M, N extends SimNode<M>> {
     this.rng = new Rng(seed);
     this.config = { ...config };
     this.up = new Array(size).fill(true);
+    this.lag = new Array(size).fill(0);
     this.group = new Array(size).fill(0);
     this.nodes = [];
     for (let id = 0; id < size; id++) {
@@ -128,6 +134,7 @@ export class Network<M, N extends SimNode<M>> {
   send(from: number, out: Envelope<M>[]): void {
     for (const { to, msg } of out) {
       if (to === from) continue;
+      this.sent += 1;
       // Draw both numbers for every message so that whether one message is
       // dropped never shifts the random stream for the next.
       const delay = this.rng.int(this.config.minDelay, this.config.maxDelay);
@@ -139,7 +146,7 @@ export class Network<M, N extends SimNode<M>> {
         to,
         msg,
         sentAt: this.now,
-        deliverAt: this.now + delay,
+        deliverAt: this.now + delay + this.lag[from] + this.lag[to],
       });
     }
   }
@@ -154,6 +161,19 @@ export class Network<M, N extends SimNode<M>> {
     if (this.up[id]) return;
     this.up[id] = true;
     this.nodes[id].restart(this.now);
+  }
+
+  /**
+   * Make node `id` slow: every message to or from it takes `extra` more
+   * ticks. Zero makes it normal again. Messages already in flight keep their
+   * arrival tick.
+   */
+  setLag(id: number, extra: number): void {
+    this.lag[id] = Math.max(0, extra);
+  }
+
+  lagOf(id: number): number {
+    return this.lag[id];
   }
 
   /**
