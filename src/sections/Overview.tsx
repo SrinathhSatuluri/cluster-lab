@@ -14,25 +14,28 @@ const TOPICS: { name: string; body: ReactNode[] }[] = [
   {
     name: 'Consensus',
     body: [
-      <p key="a">Distributed systems aren't magic — they're machines arguing about what happened. Raft and Paxos are the rulebooks that end the argument.</p>,
+      <p key="a">Distributed systems aren't magic — they're machines arguing about what happened. Raft is the rulebook that ends the argument.</p>,
       <p key="b">Elect leaders, replicate logs, survive node failures. Watch an election tick-by-tick and kill the leader to force another.</p>,
       <p key="c">By the end you'll know why quorums are sacred and why split-brain is terrifying.</p>,
+      <a key="d" className="card__link" href="#/raft">Open the Raft lab &gt;</a>,
     ],
   },
   {
     name: 'Replication',
     body: [
-      <p key="a">Copy data across nodes and pray they agree. Learn the honest tradeoffs: strong vs. eventual, sync vs. async, primary-backup vs. multi-leader.</p>,
-      <p key="b">Partition the network mid-write and watch CAP stop being a theorem and start being a very real problem.</p>,
-      <p key="c">You'll leave with a gut feel for when "eventually consistent" is a feature and when it's a bug.</p>,
+      <p key="a">Copy data across nodes and hope they agree. Shard keys over a consistent-hash ring, keep each on several nodes, and see what that buys you.</p>,
+      <p key="b">Crash a node with one copy and its keys vanish; with two, reads fail over. Make one key go viral and watch a perfectly balanced ring melt a single node.</p>,
+      <p key="c">You'll leave knowing why balanced keys aren't balanced load, and what it costs to fix.</p>,
+      <a key="d" className="card__link" href="#/kv">Open the sharded KV lab &gt;</a>,
     ],
   },
   {
     name: 'Failure Detection',
     body: [
-      <p key="a">Is that node dead, or just slow? The whole field exists because you can't tell. Heartbeats, timeouts, gossip, SWIM.</p>,
-      <p key="b">Tune detection intervals and see false positives cascade into unnecessary leader elections. Feel the pain of getting it wrong.</p>,
-      <p key="c">Coming soon — check back!</p>,
+      <p key="a">Is that node dead, or just slow? The whole field exists because you can't tell. Probes, timeouts, gossip, SWIM.</p>,
+      <p key="b">Slow a node down, drop messages, and tighten the timeouts: watch false deaths pile up, then watch suspicion and indirect probes win them back.</p>,
+      <p key="c">You'll feel the tradeoff between detecting failures fast and accusing the living.</p>,
+      <a key="d" className="card__link" href="#/gossip">Open the SWIM lab &gt;</a>,
     ],
   },
 ];

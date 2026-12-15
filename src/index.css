@@ -163,6 +163,8 @@ footer { padding: 60px 28px; border-top: 1px solid var(--line); display: flex; j
 .card__body { display: flex; flex-direction: column; gap: 12px; color: var(--ink); font-size: 14px; line-height: 1.6; }
 .card__container .close { margin-top: auto; font-family: var(--font-jersey); font-size: 13px; padding: 10px 14px; border: 1px solid var(--line); background: transparent; color: var(--dim); cursor: pointer; border-radius: 3px; }
 .card__container .close:hover { border-color: var(--accent); color: var(--accent); }
+.card__link { font-family: var(--font-jersey); font-size: 15px; color: var(--accent); width: fit-content; }
+.card__link:hover, .card__link:focus-visible { text-decoration: underline; }
 .overview-foot { display: block; text-align: center; color: var(--ink); font-family: var(--font-spencer); font-size: clamp(32px, 4vw, 56px); margin-top: 80px; letter-spacing: -0.01em; }
 
 /* Benefits */
