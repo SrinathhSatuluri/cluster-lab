@@ -228,7 +228,7 @@ export default function RaftLab() {
     if (!firstViolation.has(v.invariant)) firstViolation.set(v.invariant, v);
   }
 
-  const recentWrites: Write[] = cluster.writes.slice(-6).reverse();
+  const recentWrites: Write[] = cluster.writes.slice(-4).reverse();
   const feed = [
     ...cluster.events.slice(-12).map((e) => ({
       tick: e.tick,
@@ -255,11 +255,14 @@ export default function RaftLab() {
                   : `drop rate ${a.rate}`,
     })),
   ]
+    .reverse() // so that within a tick, the newest still comes first
     .sort((x, y) => y.tick - x.tick)
-    .slice(0, 10);
+    .slice(0, 7);
 
   const longest = Math.max(1, ...cluster.nodes.map((n) => n.log.length));
   const firstShown = Math.max(1, longest - LOG_WINDOW + 1);
+  const columns = Array.from({ length: LOG_WINDOW }, (_, i) => firstShown + i);
+  const violations = checker.violations.length;
 
   return (
     <div className="lab">
@@ -272,6 +275,12 @@ export default function RaftLab() {
           Five nodes, one seeded network. Kill the leader or partition it mid-write and watch the
           cluster elect, replicate and recover, tick by tick.
         </p>
+        <dl className="lab-stats">
+          <div><dt>Leader</dt><dd>{leader ? `S${leader.id}` : 'none'}</dd></div>
+          <div><dt>Term</dt><dd>{Math.max(...cluster.nodes.map((n) => n.currentTerm))}</dd></div>
+          <div><dt>Committed</dt><dd>{checker.committedEntries().length}</dd></div>
+          <div className={violations ? 'bad' : ''}><dt>Violations</dt><dd>{violations}</dd></div>
+        </dl>
       </header>
 
       <section className="lab-bar" aria-label="Simulation controls">
@@ -330,7 +339,7 @@ export default function RaftLab() {
                     <line
                       key={`${a.id}-${b.id}`}
                       x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y}
-                      className={cut ? 'link cut' : 'link'}
+                      className={cut ? 'link cut' : leader && (a.id === leader.id || b.id === leader.id) ? 'link active' : 'link'}
                     />
                   );
                 }),
@@ -374,39 +383,52 @@ export default function RaftLab() {
           </div>
         </section>
 
-        <section className="lab-panel" aria-label="Safety invariants">
-          <h2>Invariants</h2>
-          <p className="lab-small">Checked after every tick.</p>
-          <ul className="invariants">
-            {INVARIANTS.map((name) => {
-              const v = firstViolation.get(name);
-              return (
-                <li key={name} className={v ? 'bad' : 'ok'}>
-                  <span className="inv-mark">{v ? '✗' : '✓'}</span>
-                  <span>
-                    {name}
-                    {v && <small>tick {v.tick}: {v.detail}</small>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+        <div className="lab-side">
+          <section className="lab-panel" aria-label="Safety invariants">
+            <h2>Invariants</h2>
+            <p className="lab-small">Checked after every tick.</p>
+            <ul className="invariants">
+              {INVARIANTS.map((name) => {
+                const v = firstViolation.get(name);
+                return (
+                  <li key={name} className={v ? 'bad' : 'ok'}>
+                    <span className="inv-mark">{v ? '✗' : '✓'}</span>
+                    <span>
+                      {name}
+                      {v && <small>tick {v.tick}: {v.detail}</small>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
 
-          <h2>Writes</h2>
-          {recentWrites.length === 0 ? (
-            <p className="lab-small">No writes yet. Send one, then fault the cluster.</p>
-          ) : (
-            <ul className="writes">
-              {recentWrites.map((w) => (
-                <li key={w.id}>
-                  <span className="mono">{w.command}</span>
-                  <span className="lab-small">S{w.leader} · index {w.index} · term {w.term}</span>
-                  <span className={`pill ${w.status}`}>{w.status}</span>
+            <h2>Writes</h2>
+            {recentWrites.length === 0 ? (
+              <p className="lab-small writes">No writes yet. Send one, then fault the cluster.</p>
+            ) : (
+              <ul className="writes">
+                {recentWrites.map((w) => (
+                  <li key={w.id}>
+                    <span className="mono">{w.command}</span>
+                    <span className="lab-small">S{w.leader} · index {w.index} · term {w.term}</span>
+                    <span className={`pill ${w.status}`}>{w.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="lab-panel" aria-label="Events">
+            <h2>Events</h2>
+            <ul className="feed">
+              {feed.map((f, i) => (
+                <li key={i}>
+                  <span className="mono lab-small">t{f.tick}</span> {f.text}
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        </div>
       </div>
 
       <section className="lab-panel logs" aria-label="Logs">
@@ -419,8 +441,8 @@ export default function RaftLab() {
             <thead>
               <tr>
                 <th />
-                {Array.from({ length: Math.min(LOG_WINDOW, longest) }, (_, i) => (
-                  <th key={i} className="mono">{firstShown + i}</th>
+                {columns.map((index) => (
+                  <th key={index} className="mono">{index}</th>
                 ))}
               </tr>
             </thead>
@@ -428,14 +450,13 @@ export default function RaftLab() {
               {cluster.nodes.map((node) => (
                 <tr key={node.id} className={cluster.network.isUp(node.id) ? '' : 'down'}>
                   <th className="mono">S{node.id}</th>
-                  {Array.from({ length: Math.min(LOG_WINDOW, longest) }, (_, i) => {
-                    const index = firstShown + i;
+                  {columns.map((index) => {
                     const entry = node.log[index - 1];
-                    if (!entry) return <td key={i} />;
+                    if (!entry) return <td key={index}><span className="entry empty" /></td>;
                     const committed = index <= node.commitIndex;
                     const color = termColor(entry.term);
                     return (
-                      <td key={i}>
+                      <td key={index}>
                         <span
                           className={`entry ${committed ? 'committed' : ''}`}
                           style={{ borderColor: color, background: committed ? color : 'transparent', color: committed ? '#000' : color }}
@@ -453,41 +474,28 @@ export default function RaftLab() {
         </div>
       </section>
 
-      <div className="lab-grid">
-        <section className="lab-panel" aria-label="Timeline">
-          <h2>Timeline</h2>
-          <p className="lab-small">
-            The run is a pure function of the seed and the actions above, so rewinding replays it
-            to the chosen tick and drops any action after it.
-          </p>
-          <input
-            className="scrub"
-            type="range"
-            min={0}
-            max={cluster.now}
-            value={cluster.now}
-            onChange={(e) => {
-              setPlaying(false);
-              rewind(Number(e.target.value));
-            }}
-            aria-label="Rewind to tick"
-          />
-          <p className="lab-small mono">
-            seed {seed} · {cluster.actions.length} actions · {checker.committedEntries().length} entries committed
-          </p>
-        </section>
-
-        <section className="lab-panel" aria-label="Events">
-          <h2>Events</h2>
-          <ul className="feed">
-            {feed.map((f, i) => (
-              <li key={i}>
-                <span className="mono lab-small">t{f.tick}</span> {f.text}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section className="lab-panel" aria-label="Timeline">
+        <h2>Timeline</h2>
+        <p className="lab-small">
+          The run is a pure function of the seed and the actions above, so rewinding replays it
+          to the chosen tick and drops any action after it.
+        </p>
+        <input
+          className="scrub"
+          type="range"
+          min={0}
+          max={cluster.now}
+          value={cluster.now}
+          onChange={(e) => {
+            setPlaying(false);
+            rewind(Number(e.target.value));
+          }}
+          aria-label="Rewind to tick"
+        />
+        <p className="lab-small mono">
+          seed {seed} · {cluster.actions.length} actions · {checker.committedEntries().length} entries committed
+        </p>
+      </section>
     </div>
   );
 }

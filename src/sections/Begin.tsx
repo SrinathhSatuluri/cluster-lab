@@ -27,7 +27,7 @@ export default function Begin() {
   return (
     <section className="begin section-bg section-fade-bottom" id="begin" ref={container}>
       <h2>Where will you begin<span className="accent">?</span></h2>
-      <p className="lead">Pick a track. Each one drops you into a live simulator.</p>
+      <p className="lead">Three live simulators. Pick one and break it.</p>
       <div className="begin-grid">
         {CARDS.map((c) => (
           <a key={c.n} href={c.target} className="begin-card">
@@ -35,7 +35,7 @@ export default function Begin() {
             <span className="begin-name">{c.name}</span>
             <span className="begin-level">{c.level}</span>
             <p className="begin-desc">{c.desc}</p>
-            <span className="begin-arrow">&gt;</span>
+            <span className="begin-status">Open simulator &gt;</span>
           </a>
         ))}
       </div>

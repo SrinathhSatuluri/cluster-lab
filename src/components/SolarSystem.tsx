@@ -1,8 +1,9 @@
-import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef, type RefObject } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { DitherEffect } from './DitherEffect';
+import { mulberry32 } from './random';
 
 interface PlanetSpec {
   radius: number;
@@ -19,8 +20,8 @@ const PLANETS: PlanetSpec[] = [
   { radius: 2.6, size: 0.30, speed: 0.55, spin: 0.4,  incline: -0.07,
     moon: { radius: 0.55, size: 0.10, speed: 1.8 } },
   { radius: 3.5, size: 0.24, speed: 0.40, spin: 0.45, incline:  0.09 },
-  { radius: 4.5, size: 0.42, speed: 0.28, spin: 0.3,  incline:  0.00,
-    ring: { inner: 0.58, outer: 0.92 } },
+  { radius: 4.5, size: 0.32, speed: 0.28, spin: 0.3,  incline:  0.00,
+    ring: { inner: 0.46, outer: 0.7 } },
   { radius: 5.5, size: 0.20, speed: 0.20, spin: 0.5,  incline: -0.06 },
 ];
 
@@ -40,19 +41,35 @@ function respawnMeteor(s: MeteorState) {
   s.pos.set(
     SPAWN_RADIUS * Math.sin(phi) * Math.cos(theta),
     SPAWN_RADIUS * Math.cos(phi) * 0.5,
-    SPAWN_RADIUS * Math.sin(phi) * Math.sin(theta),
+    -Math.abs(SPAWN_RADIUS * Math.sin(phi) * Math.sin(theta)) * 0.6,
   );
   const target = new THREE.Vector3(
     (Math.random() - 0.5) * 5,
     (Math.random() - 0.5) * 2.5,
-    (Math.random() - 0.5) * 5,
+    -3 - Math.random() * 4, // behind the sun, so none fills the screen
   );
   s.vel.copy(target).sub(s.pos).normalize().multiplyScalar(8 + Math.random() * 8);
   s.life = 0;
   s.maxLife = 1.6 + Math.random() * 1.4;
 }
 
-export default function SolarSystem() {
+/** Faint dust in the plane of the orbits. */
+function dustDisc(count: number) {
+  const rnd = mulberry32(11);
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const r = 1.2 + rnd() ** 0.8 * 6, a = rnd() * Math.PI * 2;
+    pos.set([Math.cos(a) * r, (rnd() - 0.5) * 0.15, Math.sin(a) * r], i * 3);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
+}
+
+/** `progress` runs 0 to 1 over the finale: the system drifts up and banks to make room. */
+export default function SolarSystem({ progress }: { progress: RefObject<number> }) {
+  const bank = useRef<THREE.Group>(null);
+  const eased = useRef(0);
+  const { size } = useThree();
+  const dust = useMemo(() => dustDisc(2600), []);
   const groupRef = useRef<THREE.Group>(null);
   const sunRef = useRef<THREE.Mesh>(null);
   const planetRefs = useRef<Array<THREE.Group | null>>([]);
@@ -80,12 +97,20 @@ export default function SolarSystem() {
   const _dir = useMemo(() => new THREE.Vector3(), []);
 
   const dither = useMemo(
-    () => new DitherEffect({ bg: '#000', fg: '#6ef3c5', pixel: 3 }),
+    () => new DitherEffect(),
     []
   );
 
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime;
+
+    eased.current = THREE.MathUtils.damp(eased.current, progress.current, 4, dt);
+    if (bank.current) {
+      const p = eased.current;
+      const wide = Math.min(1, size.width / size.height / 1.6);
+      bank.current.position.set(p * 1.35 * wide, p * 2.0, 0);
+      bank.current.rotation.z = p * 0.2;
+    }
 
     if (groupRef.current) groupRef.current.rotation.y += dt * 0.04;
     if (sunRef.current) sunRef.current.rotation.y += dt * 0.2;
@@ -125,20 +150,24 @@ export default function SolarSystem() {
   return (
     <>
       <color attach="background" args={['#000']} />
-      <ambientLight intensity={0.25} />
-      <pointLight position={[0, 0, 0]} intensity={6.0} color="#6ef3c5" distance={18} decay={1.4} />
+      <ambientLight intensity={0.6} />
+      <pointLight position={[0, 0, 0]} intensity={14} color="#6ef3c5" distance={18} decay={1.4} />
 
+      <group ref={bank}>
       <group ref={groupRef} position={[0, -0.9, 0]} rotation={[0.55, 0, 0]}>
+        <points geometry={dust}>
+          <pointsMaterial color="#3ebea0" size={0.035} transparent opacity={0.7} depthWrite={false} />
+        </points>
         <mesh ref={sunRef}>
           <sphereGeometry args={[0.9, 64, 64]} />
-          <meshBasicMaterial color="#cdf6e1" />
+          <meshBasicMaterial color="#f0fff9" />
         </mesh>
 
         {PLANETS.map((p, i) => (
           <group key={`o-${i}`} rotation={[0, 0, p.incline]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
               <ringGeometry args={[p.radius - 0.012, p.radius + 0.012, 160]} />
-              <meshBasicMaterial color="#6ef3c5" transparent opacity={0.35} side={THREE.DoubleSide} />
+              <meshBasicMaterial color="#6ef3c5" transparent opacity={0.7} side={THREE.DoubleSide} />
             </mesh>
             <group ref={(el) => { planetRefs.current[i] = el; }}>
               <mesh>
@@ -152,7 +181,7 @@ export default function SolarSystem() {
                     color="#6ef3c5"
                     side={THREE.DoubleSide}
                     transparent
-                    opacity={0.8}
+                    opacity={0.55}
                   />
                 </mesh>
               )}
@@ -168,15 +197,16 @@ export default function SolarSystem() {
           </group>
         ))}
       </group>
+      </group>
 
       {meteorStates.map((_, i) => (
         <mesh key={`m-${i}`} ref={(el) => { meteorRefs.current[i] = el; }}>
-          <cylinderGeometry args={[0.0, 0.07, 0.7, 8]} />
+          <cylinderGeometry args={[0.0, 0.035, 0.9, 8]} />
           <meshBasicMaterial color="#cdf6e1" />
         </mesh>
       ))}
 
-      <EffectComposer>
+      <EffectComposer multisampling={0}>
         <Bloom intensity={1.2} luminanceThreshold={0.05} luminanceSmoothing={0.3} mipmapBlur />
         <primitive object={dither} />
       </EffectComposer>

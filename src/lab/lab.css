@@ -13,7 +13,19 @@
   gap: 16px;
 }
 
-.lab-head { display: flex; flex-direction: column; gap: 8px; }
+.lab-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 32px; align-items: end; }
+.lab-head .lab-back { grid-column: 1 / -1; }
+.lab-head h1, .lab-head .lab-sub { grid-column: 1; }
+.lab-stats { grid-column: 2; grid-row: 2 / span 2; display: flex; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.lab-stats div { padding: 12px 20px; min-width: 92px; }
+.lab-stats div + div { border-left: 1px solid var(--line); }
+.lab-stats dt { font-size: 12px; color: var(--dim); }
+.lab-stats dd { font-family: var(--font-jersey); font-size: 28px; line-height: 1.1; color: var(--accent); }
+.lab-stats .bad dd { color: var(--red); }
+@media (max-width: 860px) {
+  .lab-stats { grid-column: 1; grid-row: auto; overflow-x: auto; }
+  .lab-stats div { flex: 1; min-width: 0; padding: 10px 12px; }
+}
 .lab-back { color: var(--dim); font-size: 14px; width: fit-content; }
 .lab-back:hover, .lab-back:focus-visible { color: var(--accent); }
 .lab-head h1 {
@@ -57,12 +69,16 @@
 .lab-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   gap: 16px;
 }
 @media (max-width: 860px) {
   .lab-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.lab-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lab-side .lab-panel:last-child { flex: 1; }
+.lab-panel.ring { display: flex; flex-direction: column; justify-content: center; background: radial-gradient(circle at 50% 45%, #10211d, var(--panel) 62%); }
 
 .lab-panel {
   background: var(--panel);
@@ -85,21 +101,22 @@
 .lab-hint { font-size: 13px; color: var(--dim); text-align: center; }
 
 /* Cluster ring */
-.ring svg { width: 100%; max-width: 460px; display: block; margin: 0 auto; }
+.ring svg { width: 100%; max-width: 540px; display: block; margin: 0 auto; }
 .link { stroke: var(--line); stroke-width: 1.5; }
+.link.active { stroke: var(--accent); stroke-opacity: 0.35; }
 .link.cut { stroke: var(--red); stroke-opacity: 0.35; stroke-dasharray: 4 6; }
 
 .node { cursor: pointer; }
 .node:focus { outline: none; }
 .node:focus-visible .body { stroke: var(--ink); stroke-width: 3; }
 .node .body { fill: #10151c; stroke: var(--dim); stroke-width: 2; transition: fill .2s, stroke .2s; }
-.node.leader .body { fill: var(--accent); stroke: var(--accent); }
+.node.leader .body { fill: var(--accent); stroke: var(--accent); filter: drop-shadow(0 0 14px #6ef3c5aa); }
 .node.candidate .body { fill: #2a2210; stroke: var(--amber); }
 .node.down .body { fill: #000; stroke: #3a2020; stroke-dasharray: 3 4; }
 .node .label { font-family: var(--font-jersey); font-size: 20px; fill: var(--ink); text-anchor: middle; }
 .node .term { font-size: 10px; fill: var(--dim); text-anchor: middle; }
 .node.leader .label, .node.leader .term { fill: #000; }
-.node.leader.stale .body { fill: #10151c; stroke-dasharray: 6 4; stroke-width: 3; }
+.node.leader.stale .body { filter: none; fill: #10151c; stroke-dasharray: 6 4; stroke-width: 3; }
 .node.leader.stale .label { fill: var(--accent); }
 .node.leader.stale .term { fill: var(--dim); }
 .node.down .label { fill: #5a4040; }
@@ -126,6 +143,10 @@
 
 /* Invariants and writes */
 .invariants, .writes, .feed { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+/* Room for a full list, so the page does not jump as it fills. */
+.writes { min-height: 118px; }
+.feed { min-height: 168px; }
+.invariants { margin-top: 8px; }
 .invariants li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
 .invariants li span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .invariants small { color: var(--red); font-size: 12px; line-height: 1.4; }
@@ -141,7 +162,7 @@
 
 /* Logs */
 .log-scroll { overflow-x: auto; }
-.logs table { border-collapse: separate; border-spacing: 4px; }
+.logs table { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 860px; }
 .logs th { font-size: 12px; color: var(--dim); font-weight: 400; text-align: center; min-width: 3.4em; }
 .logs tbody th { text-align: left; color: var(--ink); font-size: 16px; padding-right: 6px; min-width: 0; }
 .logs tr.down th { color: #5a4040; }
@@ -156,6 +177,7 @@
   text-align: center;
   white-space: nowrap;
 }
+.entry.empty { height: 26px; border: 1px solid var(--line); opacity: 0.6; }
 
 .scrub { width: 100%; accent-color: var(--accent); margin: 8px 0; }
 .feed li { font-size: 13px; }

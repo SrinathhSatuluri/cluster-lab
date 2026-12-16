@@ -55,7 +55,7 @@ export default function ClusterGraph() {
         float n = fbm(vPos * 1.8);
         float land = smoothstep(0.48, 0.56, n);
         float lit = max(0.0, dot(vNormal, normalize(vec3(0.6, 0.5, 0.8))));
-        lit = 0.25 + lit * 0.9;
+        lit = 0.45 + lit * 1.3;
         vec3 col = mix(uSea, uColor, land) * lit;
         gl_FragColor = vec4(col, 1.0);
       }
@@ -75,7 +75,7 @@ export default function ClusterGraph() {
         <sphereGeometry args={[2.1, 96, 96]} />
         <primitive object={mat} attach="material" />
       </mesh>
-      <EffectComposer>
+      <EffectComposer multisampling={0}>
         <Bloom intensity={0.9} luminanceThreshold={0.05} luminanceSmoothing={0.3} mipmapBlur />
         <primitive object={ascii} />
       </EffectComposer>

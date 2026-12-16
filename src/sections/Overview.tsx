@@ -10,9 +10,10 @@ gsap.registerPlugin(ScrambleTextPlugin, Draggable, InertiaPlugin, ScrollTrigger)
 
 const CHARS = '!#*_?,/ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz';
 
-const TOPICS: { name: string; body: ReactNode[] }[] = [
+const TOPICS: { name: string; hint: string; body: ReactNode[] }[] = [
   {
     name: 'Consensus',
+    hint: 'Leaders, quorums and split-brain',
     body: [
       <p key="a">Distributed systems aren't magic — they're machines arguing about what happened. Raft is the rulebook that ends the argument.</p>,
       <p key="b">Elect leaders, replicate logs, survive node failures. Watch an election tick-by-tick and kill the leader to force another.</p>,
@@ -22,6 +23,7 @@ const TOPICS: { name: string; body: ReactNode[] }[] = [
   },
   {
     name: 'Replication',
+    hint: 'Copies that agree, eventually or now',
     body: [
       <p key="a">Copy data across nodes and hope they agree. Shard keys over a consistent-hash ring, keep each on several nodes, and see what that buys you.</p>,
       <p key="b">Crash a node with one copy and its keys vanish; with two, reads fail over. Make one key go viral and watch a perfectly balanced ring melt a single node.</p>,
@@ -31,6 +33,7 @@ const TOPICS: { name: string; body: ReactNode[] }[] = [
   },
   {
     name: 'Failure Detection',
+    hint: 'Dead, or just slow?',
     body: [
       <p key="a">Is that node dead, or just slow? The whole field exists because you can't tell. Probes, timeouts, gossip, SWIM.</p>,
       <p key="b">Slow a node down, drop messages, and tighten the timeouts: watch false deaths pile up, then watch suspicion and indirect probes win them back.</p>,
@@ -49,6 +52,11 @@ export default function Overview() {
       cursor: 'default', zIndexBoost: true, allowEventDefault: true,
     });
     gsap.set('.card__container', { display: 'none', opacity: 1 });
+    gsap.from('.mbtn', {
+      scrollTrigger: { trigger: '.mlist', start: 'top 80%' },
+      clipPath: 'inset(0 100% 0 0)', opacity: 0, x: -40,
+      duration: 1, ease: 'power4.out', stagger: 0.14, clearProps: 'clipPath',
+    });
   }, { scope: container });
 
   const scrambleOnly = contextSafe((e: MouseEvent<HTMLButtonElement>) => {
@@ -94,14 +102,16 @@ export default function Overview() {
   return (
     <div ref={container} className="overview-wrap">
       <section className="modules section-bg section-fade-bottom" id="overview">
-        <h2>Our content<span className="accent">.</span></h2>
-        <p className="lead">Click any topic for an overview of what you'll learn in the cluster simulator.</p>
+        <h2>What you'll learn<span className="accent">.</span></h2>
+        <p className="lead">Three ideas every distributed system rests on. Click one for the short version.</p>
         <ul className="mlist">
-          {TOPICS.map((t) => (
+          {TOPICS.map((t, i) => (
             <li key={t.name} className="mitem">
               <button className="mbtn" type="button" onClick={openModal} onMouseEnter={scrambleOnly}>
-                <span className="arrow">&gt;</span>
+                <span className="mitem-n">{String(i + 1).padStart(2, '0')}</span>
                 <span className="name text__scramble">{t.name}</span>
+                <span className="mitem-hint">{t.hint}</span>
+                <span className="arrow">&gt;</span>
               </button>
               <article className="card__container">
                 <h3>{t.name}</h3>
@@ -111,7 +121,6 @@ export default function Overview() {
             </li>
           ))}
         </ul>
-        <span className="overview-foot">What will you learn?</span>
       </section>
     </div>
   );

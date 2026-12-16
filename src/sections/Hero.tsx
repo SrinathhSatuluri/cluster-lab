@@ -2,13 +2,15 @@ import { Suspense, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import ScrambleTextPlugin from 'gsap/ScrambleTextPlugin';
 import TextPlugin from 'gsap/TextPlugin';
 import Experience from '../components/Experience';
 import Marquee from '../components/Marquee';
 import { useInView } from '../hooks/useInView';
+import { REPO_URL } from '../links';
 
-gsap.registerPlugin(ScrambleTextPlugin, TextPlugin);
+gsap.registerPlugin(ScrollTrigger, ScrambleTextPlugin, TextPlugin);
 
 export default function Hero() {
   const container = useRef<HTMLDivElement>(null);
@@ -37,24 +39,33 @@ export default function Hero() {
       .from('.stage .cta', {
         opacity: 0, scale: 0.95, yPercent: 40, duration: 0.7, ease: 'power4.out',
       }, '<+=0.15');
+
+    // Fall back into the dark as the galaxy comes up.
+    gsap.to(container.current, {
+      scale: 0.9, opacity: 0, transformOrigin: '50% 100%', ease: 'none',
+      scrollTrigger: { trigger: container.current, start: '15% top', end: 'bottom 15%', scrub: true },
+    });
   }, { scope: container });
 
   return (
     <div className="hero" ref={container}>
       <div className="hero-head">
         <h1 className="text-hero">Begin your <span className="tag">cluster</span> journey.</h1>
-        <div className="brand-big text-hero">Cluster-Lab</div>
+        <p className="hero-sub text-hero">
+          Raft, gossip and sharding, running in your browser. Kill a leader, split the network,
+          melt a hot shard, and watch the cluster recover.
+        </p>
       </div>
 
       <div className="stage" ref={stageRef}>
         <Canvas
           dpr={[1, 1.5]}
+          // Layout size, not the on-screen box, which GSAP is scaling when this mounts.
+          resize={{ offsetSize: true }}
           frameloop={inView ? 'always' : 'never'}
           camera={{ position: [0, 0, 9], fov: 45 }}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 1 }}
         >
-          <ambientLight intensity={0.6} />
-          <pointLight position={[5, 5, 5]} intensity={2} color="#6ef3c5" />
           <Suspense fallback={null}>
             <Experience />
           </Suspense>
@@ -69,8 +80,8 @@ export default function Hero() {
         </span>
 
         <div className="cta">
-          <a className="btn" href="#/raft">Try It Now</a>
-          <a className="btn ghost" href="#">Login</a>
+          <a className="btn" href="#/raft">Open simulator</a>
+          <a className="btn ghost" href={REPO_URL} target="_blank" rel="noreferrer">View source</a>
         </div>
       </div>
 
